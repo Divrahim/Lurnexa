@@ -1,0 +1,48 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+/* Tailwind CSS Theme Map */
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--text);
+  --color-button-foreground: var(--text);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--text);
+  --color-primary: var(--primary);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--surface-border);
+  --color-secondary-foreground: var(--text);
+  --color-muted: var(--surface-border);
+  --color-muted-foreground: var(--text-muted);
+  --color-accent: var(--accent);
+  --color-accent-foreground: #ffffff;
+  --color-destructive: #dc2626;
+  --color-border: var(--surface-border);
+  --color-input: var(--surface-border);
+  --color-ring: var(--primary);
+  --cikir-white: #ffffff;
+
+  --font-heading: var(--font-ardela), sans-serif;
+  --font-sans: var(--font-poppins), sans-serif;
+  --font-arabic: var(--font-alexandria), sans-serif;
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+}
+
+/* Design Tokens & Theme Modes */
+:root {
+  --bg: #f8fbfd;
+  --primary: #12395b;
+  --accent: #16b3a6;
+  --text: #183b56;
+  --text-muted: #6b7c93;
+  --surface: #e6f8f6;
+  --surface-border: #e3ecf3;
+  --primary-hover: #16b3a6;
+  --radius: 0;
+}
