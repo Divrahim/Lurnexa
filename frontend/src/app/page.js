@@ -6,6 +6,26 @@ import HeroBanner from "@/components/home/HeroBanner";
 import WhyChooseUs from "@/components/home/WhyChooseUs";
 import Card from "@/components/ui/Card";
 
+const title = "Lurnexa Dental Store | Dental Supplies for Your Practice";
+const description =
+  "Explore dental instruments, consumables, and infection control supplies for your practice with Lurnexa Dental Store’s supply guide.";
+
+export const metadata = {
+  title,
+  description,
+  openGraph: {
+    type: "website",
+    siteName: "Lurnexa Dental Store",
+    title,
+    description,
+  },
+  twitter: {
+    card: "summary",
+    title,
+    description,
+  },
+};
+
 export default function Home() {
   return (
     <main className="mx-auto grid max-w-[128rem] gap-24px px-16px py-24px sm:px-24px sm:py-48px">
