@@ -1,4 +1,5 @@
 import HomeCategoryCards from "@/components/home/HomeCategoryCards";
+import HomeFeaturedProducts from "@/components/home/HomeFeaturedProducts";
 import HeroBanner from "@/components/home/HeroBanner";
 import Card from "@/components/ui/Card";
 
@@ -11,6 +12,7 @@ export default function Home() {
         action={{ href: "#supply-guide", label: "Explore the supply guide" }}
       />
       <HomeCategoryCards />
+      <HomeFeaturedProducts />
       <Card
         id="supply-guide"
         tabIndex={-1}
