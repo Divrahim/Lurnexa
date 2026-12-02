@@ -3,18 +3,13 @@ export function getSiteOrigin() {
   const value = process.env.LURNEXA_SITE_URL?.trim();
   if (!value) return undefined;
 
-  const url = URL.parse(value);
-  if (
-    !url ||
-    !["http:", "https:"].includes(url.protocol) ||
-    url.username ||
-    url.password ||
-    url.pathname !== "/" ||
-    url.search ||
-    url.hash
-  ) {
+  // Check the raw shape so URL normalization cannot hide path segments or
+  // empty query, fragment, and credential delimiters.
+  if (!/^https?:\/\/[^/?#@\\\s]+\/?$/i.test(value)) return undefined;
+
+  try {
+    return new URL(value);
+  } catch {
     return undefined;
   }
-
-  return new URL(url.origin);
 }
