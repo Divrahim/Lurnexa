@@ -1,3 +1,4 @@
+import HomeBrandsStrip from "@/components/home/HomeBrandsStrip";
 import HomeCategoryCards from "@/components/home/HomeCategoryCards";
 import HomeFeaturedProducts from "@/components/home/HomeFeaturedProducts";
 import HomeNewArrivals from "@/components/home/HomeNewArrivals";
@@ -15,6 +16,7 @@ export default function Home() {
       <HomeCategoryCards />
       <HomeFeaturedProducts />
       <HomeNewArrivals />
+      <HomeBrandsStrip />
       <Card
         id="supply-guide"
         tabIndex={-1}
