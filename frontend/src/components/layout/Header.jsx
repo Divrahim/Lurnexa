@@ -4,7 +4,7 @@ import { Heart, Search, ShoppingCart, UserRound, X } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import DropdownMenu from "../ui/DropdownMenu";
 
 const focus =
@@ -25,33 +25,97 @@ const accountItems = {
   staff: [
     ["dashboard", "Dashboard"],
     ["profile", "Profile"],
+    ["adminPanel", "Admin Panel"],
     ["signOut", "Sign Out"],
   ],
 };
 
-function AccountMenu({ accountType, links, onSignOut }) {
+function AccountMenu({ accountType, links, onSignOut, signOutPending }) {
   const router = useRouter();
-  const items = (accountItems[accountType] ?? accountItems.visitor).map(
-    ([id, label]) => {
-      const href = links[id];
-      const onSelect =
-        id === "signOut"
-          ? onSignOut
-          : href
-            ? () => router.push(href)
-            : undefined;
+  const [signingOut, setSigningOut] = useState(false);
+  const [failedAccountType, setFailedAccountType] = useState(null);
+  const accountGeneration = useRef(0);
+  useLayoutEffect(() => {
+    accountGeneration.current += 1;
+    // Clear the previous account's error without remounting the menu trigger.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFailedAccountType(null);
+  }, [accountType]);
+  const busy = signingOut || signOutPending;
 
-      return { id, label, disabled: !onSelect, onSelect };
-    },
-  );
+  const signOut = useCallback(async () => {
+    if (busy) return;
+    const generation = accountGeneration.current;
+    setSigningOut(true);
+    setFailedAccountType(null);
+    try {
+      await onSignOut();
+    } catch {
+      if (generation === accountGeneration.current) {
+        setFailedAccountType(accountType);
+      }
+    } finally {
+      setSigningOut(false);
+    }
+  }, [accountType, busy, onSignOut]);
+
+  const variant = Object.hasOwn(accountItems, accountType)
+    ? accountType
+    : "visitor";
+  const navigationItems = [];
+  for (const [id, label] of accountItems[variant]) {
+    if (id === "signOut") continue;
+    const href = links[id];
+    if (
+      id === "adminPanel" &&
+      (!Object.hasOwn(links, id) ||
+        typeof href !== "string" ||
+        !href.startsWith("/") ||
+        href.startsWith("//") ||
+        /[\\\s]/.test(href))
+    ) {
+      continue;
+    }
+    navigationItems.push({
+      id,
+      label,
+      disabled: !href,
+      onSelect: href ? () => router.push(href) : undefined,
+    });
+  }
+  const items =
+    variant === "visitor"
+      ? navigationItems
+      : [
+          ...navigationItems,
+          {
+            id: "signOut",
+            label: busy ? "Signing out…" : "Sign Out",
+            disabled: !onSignOut || busy,
+            onSelect: onSignOut && !busy ? signOut : undefined,
+          },
+        ];
 
   return (
-    <DropdownMenu
-      align="end"
-      items={items}
-      label={<UserRound aria-hidden="true" className="size-16px" />}
-      triggerLabel="Account menu"
-    />
+    <div className="relative">
+      <DropdownMenu
+        align="end"
+        items={items}
+        label={<UserRound aria-hidden="true" className="size-16px" />}
+        triggerLabel="Account menu"
+      />
+      <span role="status" className="sr-only">
+        {busy ? "Signing out…" : ""}
+      </span>
+      {failedAccountType === accountType && (
+        <p
+          role="alert"
+          className="absolute end-0 top-full z-10 mt-4px w-max max-w-[20rem] rounded-md border border-border bg-background p-8px text-14px text-destructive shadow-sm"
+        >
+          Couldn’t sign you out. Please try again.
+        </p>
+      )}
+    </div>
   );
 }
 
@@ -153,6 +217,14 @@ function HeaderSearch({ defaultValue, onSearch, onSearchChange, value }) {
   );
 }
 
+/**
+ * The provider-connected caller maps its confirmed session/roles to the
+ * presentation-only accountType, supplies allowed accountLinks, and passes
+ * the live cartCount and wishlistCount from their existing state sources.
+ * Only supply accountLinks.adminPanel after authorization is confirmed.
+ * onSignOut delegates to EB-003 logout: reject on failure and publish the
+ * cleared session on success. signOutPending reflects provider-side loading.
+ */
 export default function Header({
   accountLinks = {},
   accountType = "visitor",
@@ -170,6 +242,7 @@ export default function Header({
   onSignOut,
   onWishlistClick,
   searchValue,
+  signOutPending = false,
   storeName = "Lurnexa",
   wishlistCount,
   wishlistHref,
@@ -217,6 +290,7 @@ export default function Header({
             accountType={accountType}
             links={{ wishlist: wishlistHref, ...accountLinks }}
             onSignOut={onSignOut}
+            signOutPending={signOutPending}
           />
         </div>
         <div className="col-span-full grid min-w-0 items-center gap-12px lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:gap-24px">
