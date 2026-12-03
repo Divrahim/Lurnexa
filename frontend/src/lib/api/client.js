@@ -216,6 +216,54 @@ function mergeHeaders(defaultHeaders, requestHeaders) {
 export function createApiClient(config = {}) {
   const defaultCredentials = validateCredentials(config.credentials ?? "include");
   const defaultTimeoutMs = validateTimeoutMs(config.timeoutMs);
+  const refreshSession = config.refreshSession;
+  const onRefreshFailure = config.onRefreshFailure;
+
+  if (refreshSession !== undefined && typeof refreshSession !== "function") {
+    throw new ApiError("refreshSession must be a function.", {
+      status: null,
+      code: "CONFIG_ERROR",
+    });
+  }
+
+  if (onRefreshFailure !== undefined && typeof onRefreshFailure !== "function") {
+    throw new ApiError("onRefreshFailure must be a function.", {
+      status: null,
+      code: "CONFIG_ERROR",
+    });
+  }
+
+  let refreshPromise = null;
+
+  async function refreshSessionOnce() {
+    if (!refreshSession) return false;
+
+    if (!refreshPromise) {
+      refreshPromise = (async () => {
+        let failure;
+
+        try {
+          const result = await refreshSession();
+          if (result !== false) return true;
+          failure = new Error("Session refresh failed.");
+        } catch (error) {
+          failure = error;
+        }
+
+        try {
+          await onRefreshFailure?.(failure);
+        } catch {
+          // Preserve the original unauthorized response.
+        }
+
+        return false;
+      })().finally(() => {
+        refreshPromise = null;
+      });
+    }
+
+    return refreshPromise;
+  }
 
   async function request(path, options = {}) {
     const fetchFn = config.fetchImpl ?? globalThis.fetch;
@@ -235,6 +283,7 @@ export function createApiClient(config = {}) {
       timeoutMs = defaultTimeoutMs,
       baseUrl = config.baseUrl,
       signal: externalSignal,
+      _skipAuthRefresh = false,
       ...restInit
     } = options;
 
@@ -272,7 +321,22 @@ export function createApiClient(config = {}) {
       const parsedBody = await parseResponseBody(response);
 
       if (!response.ok) {
-        throw createHttpApiError(response.status, response.statusText, parsedBody);
+        if (response.status === 401 && !_skipAuthRefresh && refreshSession) {
+          const refreshed = await refreshSessionOnce();
+
+          if (refreshed) {
+            return await request(path, {
+              ...options,
+              _skipAuthRefresh: true,
+            });
+          }
+        }
+
+        throw createHttpApiError(
+          response.status,
+          response.statusText,
+          parsedBody
+        );
       }
 
       return parsedBody;
