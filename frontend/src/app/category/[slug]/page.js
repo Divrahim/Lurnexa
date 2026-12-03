@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import CategoryProducts from "@/components/category/CategoryProducts";
+import SortedProductGrid from "@/components/category/SortedProductGrid";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
 import { categories, findCategory } from "../categories";
 
@@ -19,8 +19,8 @@ export default async function CategoryPage({ params }) {
       <h1 className="text-36px font-semibold wrap-anywhere text-primary sm:text-44px">
         {label}
       </h1>
-      {/* KE-038 is unavailable. Supply the full normalized listing when confirmed. */}
-      <CategoryProducts key={slug} status="unavailable" />
+      {/* KE-038 is unavailable. Pass normalized results to ProductGrid once confirmed. */}
+      <SortedProductGrid status="unavailable" />
     </main>
   );
 }
