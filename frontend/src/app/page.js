@@ -1,10 +1,4 @@
-import { getSiteOrigin } from "@/lib/site-origin";
-
-const siteOrigin = getSiteOrigin();
-
-export const metadata = siteOrigin
-  ? { alternates: { canonical: new URL("/", siteOrigin) } }
-  : {};
+import HomeCategoryCards from "@/components/home/HomeCategoryCards";
 import HeroBanner from "@/components/home/HeroBanner";
 import Card from "@/components/ui/Card";
 
@@ -16,6 +10,7 @@ export default function Home() {
         description="Lurnexa Dental Store is for dental teams sourcing instruments, consumables, and supplies for everyday care."
         action={{ href: "#supply-guide", label: "Explore the supply guide" }}
       />
+      <HomeCategoryCards />
       <Card
         id="supply-guide"
         tabIndex={-1}
