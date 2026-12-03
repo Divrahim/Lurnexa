@@ -14,7 +14,10 @@ import {
 
 const ORIGINAL_PUBLIC_API_URL = process.env.NEXT_PUBLIC_API_URL;
 const ORIGINAL_SERVER_API_URL = process.env.API_URL;
+const ORIGINAL_APP_URL = process.env.APP_URL;
 const ORIGINAL_FETCH = globalThis.fetch;
+const HAS_ORIGINAL_WINDOW = Object.prototype.hasOwnProperty.call(globalThis, "window");
+const ORIGINAL_WINDOW = globalThis.window;
 
 function jsonResponse(body, init = {}) {
   const headers = new Headers(init.headers);
@@ -40,29 +43,115 @@ afterEach(() => {
     process.env.API_URL = ORIGINAL_SERVER_API_URL;
   }
 
+  if (ORIGINAL_APP_URL === undefined) {
+    delete process.env.APP_URL;
+  } else {
+    process.env.APP_URL = ORIGINAL_APP_URL;
+  }
+
+  if (HAS_ORIGINAL_WINDOW) {
+    globalThis.window = ORIGINAL_WINDOW;
+  } else {
+    delete globalThis.window;
+  }
+
   globalThis.fetch = ORIGINAL_FETCH;
 });
 
 describe("API environment configuration and URL builder", () => {
-  it("reads NEXT_PUBLIC_API_URL and trims trailing slashes", () => {
-    process.env.NEXT_PUBLIC_API_URL = "https://api.lurnexa.example/v1///";
+  it("supports absolute HTTP and HTTPS NEXT_PUBLIC_API_URL and trims trailing slashes", () => {
+    process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000/api///";
     delete process.env.API_URL;
+    assert.equal(getApiBaseUrl(), "http://localhost:5000/api");
 
+    process.env.NEXT_PUBLIC_API_URL = "https://api.lurnexa.example/v1///";
     assert.equal(getApiBaseUrl(), "https://api.lurnexa.example/v1");
   });
 
-  it("prefers server-only API_URL when running on the server", () => {
+  it("prefers server-only API_URL when running on the server and ignores it in browser", () => {
     process.env.NEXT_PUBLIC_API_URL = "https://public.lurnexa.example/api";
     process.env.API_URL = "http://backend:5000/api/";
 
     assert.equal(getApiBaseUrl(), "http://backend:5000/api");
+
+    globalThis.window = {};
+    assert.equal(getApiBaseUrl(), "https://public.lurnexa.example/api");
   });
 
-  it("supports root-relative base URLs such as /api", () => {
+  it("preserves root-relative /api base URL for browser requests", async () => {
+    globalThis.window = {};
     process.env.NEXT_PUBLIC_API_URL = "/api/";
     delete process.env.API_URL;
+    delete process.env.APP_URL;
 
     assert.equal(buildUrl("/products"), "/api/products");
+    assert.equal(buildUrl("products"), "/api/products");
+    assert.equal(buildUrl("/products", { page: 2 }), "/api/products?page=2");
+
+    const calls = [];
+    const client = createApiClient({
+      fetchImpl: async (url, init) => {
+        calls.push({ url: String(url), init });
+        return jsonResponse({ items: [] });
+      },
+    });
+
+    await client.get("/products");
+    assert.equal(calls[0].url, "/api/products");
+  });
+
+  it("resolves root-relative /api base URL on the server using configured APP_URL origin", async () => {
+    delete globalThis.window;
+    process.env.NEXT_PUBLIC_API_URL = "/api/";
+    delete process.env.API_URL;
+    process.env.APP_URL = "https://app.lurnexa.example/";
+
+    assert.equal(getApiBaseUrl(), "https://app.lurnexa.example/api");
+    assert.equal(buildUrl("/products"), "https://app.lurnexa.example/api/products");
+
+    const calls = [];
+    const client = createApiClient({
+      fetchImpl: async (url) => {
+        calls.push(String(url));
+        return jsonResponse({ items: [] });
+      },
+    });
+
+    await client.get("/products", { params: { active: true } });
+    assert.equal(calls[0], "https://app.lurnexa.example/api/products?active=true");
+  });
+
+  it("fails with CONFIG_ERROR on the server when /api is used without a valid APP_URL origin", async () => {
+    delete globalThis.window;
+    process.env.NEXT_PUBLIC_API_URL = "/api";
+    delete process.env.API_URL;
+    delete process.env.APP_URL;
+
+    assert.throws(
+      () => getApiBaseUrl(),
+      (error) => isApiError(error) && error.code === "CONFIG_ERROR" && error.status === null
+    );
+
+    const client = createApiClient({
+      fetchImpl: async () => jsonResponse({ ok: true }),
+    });
+
+    await assert.rejects(
+      () => client.get("/products"),
+      (error) => isApiError(error) && error.code === "CONFIG_ERROR"
+    );
+
+    process.env.APP_URL = "//example.com";
+    await assert.rejects(
+      () => client.get("/products"),
+      (error) => isApiError(error) && error.code === "CONFIG_ERROR"
+    );
+
+    process.env.APP_URL = "ftp://example.com";
+    await assert.rejects(
+      () => client.get("/products"),
+      (error) => isApiError(error) && error.code === "CONFIG_ERROR"
+    );
   });
 
   it("throws a CONFIG_ERROR ApiError when no base URL is configured", () => {
@@ -75,20 +164,42 @@ describe("API environment configuration and URL builder", () => {
     );
   });
 
-  it("throws a CONFIG_ERROR ApiError when base URL or path is invalid", () => {
-    process.env.NEXT_PUBLIC_API_URL = "not-a-valid-url";
+  it("rejects protocol-relative URLs and invalid URL formats with CONFIG_ERROR", () => {
     delete process.env.API_URL;
 
-    assert.throws(
-      () => getApiBaseUrl(),
-      (error) => isApiError(error) && error.code === "CONFIG_ERROR"
-    );
+    for (const invalidBaseUrl of [
+      "//example.com/api",
+      "///example.com/api",
+      "not-a-valid-url",
+      "ftp://example.com/api",
+      "http://",
+      "/",
+      "/api?query=1",
+      "/api\\evil",
+      "https://example.com/has space",
+    ]) {
+      process.env.NEXT_PUBLIC_API_URL = invalidBaseUrl;
+      assert.throws(
+        () => getApiBaseUrl(),
+        (error) => isApiError(error) && error.code === "CONFIG_ERROR",
+        `Expected CONFIG_ERROR for base URL: ${invalidBaseUrl}`
+      );
+    }
 
     process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000/api";
-    assert.throws(
-      () => buildUrl("   "),
-      (error) => isApiError(error) && error.code === "CONFIG_ERROR"
-    );
+    for (const invalidPath of [
+      "   ",
+      "//example.com/api",
+      "///example.com/api",
+      "/\\example.com/api",
+      "http://",
+    ]) {
+      assert.throws(
+        () => buildUrl(invalidPath),
+        (error) => isApiError(error) && error.code === "CONFIG_ERROR",
+        `Expected CONFIG_ERROR for path: ${invalidPath}`
+      );
+    }
   });
 
   it("serializes query parameters and skips nullish values", () => {
@@ -103,12 +214,18 @@ describe("API environment configuration and URL builder", () => {
     assert.equal(query, "page=2&inStock=true&category=endo&category=ortho");
   });
 
-  it("builds full URLs and preserves existing query strings", () => {
-    process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000/api";
+  it("builds full URLs without duplicate slashes and preserves existing query strings", () => {
+    process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000/api/";
 
+    assert.equal(buildUrl("/products"), "http://localhost:5000/api/products");
+    assert.equal(buildUrl("products"), "http://localhost:5000/api/products");
     assert.equal(
       buildUrl("products?featured=true", { page: 1 }),
       "http://localhost:5000/api/products?featured=true&page=1"
+    );
+    assert.equal(
+      buildUrl("http://cdn.example.com/health", { ping: 1 }),
+      "http://cdn.example.com/health?ping=1"
     );
     assert.equal(
       buildUrl("https://cdn.example.com/health", { ping: 1 }),
@@ -235,12 +352,19 @@ describe("API client HTTP methods, credentials, and runtime validation", () => {
     assert.ok(capturedBody instanceof FormData);
   });
 
-  it("default apiClient resolves globalThis.fetch dynamically", async () => {
+  it("default apiClient resolves globalThis.fetch dynamically for /products", async () => {
     process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000/api";
-    globalThis.fetch = async () => jsonResponse({ status: "healthy" });
+    const calls = [];
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), method: init?.method });
+      return jsonResponse({ items: [{ id: "p1", name: "Dental Probe" }] });
+    };
 
-    const data = await apiClient.get("/health");
-    assert.deepEqual(data, { status: "healthy" });
+    const data = await apiClient.get("/products");
+    assert.deepEqual(data, { items: [{ id: "p1", name: "Dental Probe" }] });
+    assert.deepEqual(calls, [
+      { url: "http://localhost:5000/api/products", method: "GET" },
+    ]);
   });
 });
 

@@ -3,6 +3,7 @@ import { ApiError, createHttpApiError, normalizeApiError } from "./errors.js";
 
 const SUPPORTED_METHODS = new Set(["GET", "POST", "PUT", "PATCH", "DELETE"]);
 const SUPPORTED_CREDENTIALS = new Set(["include", "same-origin", "omit"]);
+const ABSOLUTE_URL_PATTERN = /^https?:\/\//i;
 
 function validateMethod(method) {
   if (typeof method !== "string") {
@@ -241,6 +242,15 @@ export function createApiClient(config = {}) {
     const validatedCredentials = validateCredentials(credentials);
     const validatedTimeoutMs = validateTimeoutMs(timeoutMs);
     const url = buildUrl(path, params, baseUrl);
+    if (typeof window === "undefined" && !ABSOLUTE_URL_PATTERN.test(url)) {
+      throw new ApiError(
+        "Server-side API requests require an absolute http(s) URL.",
+        {
+          status: null,
+          code: "CONFIG_ERROR",
+        }
+      );
+    }
     const headers = mergeHeaders(config.defaultHeaders, requestHeaders);
     const preparedBody =
       validatedMethod === "GET" ? undefined : prepareRequestBody(body, headers);
