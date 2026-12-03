@@ -269,6 +269,46 @@ const swaggerDefinition = {
         },
       },
     },
+    '/auth/me': {
+      get: {
+        tags: ['Auth'],
+        summary: 'Get current authenticated user with role',
+        security: [{ cookieAuth: [] }],
+        responses: {
+          200: {
+            description: 'Current user profile and role',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: {
+                    user: {
+                      id: 1,
+                      firstName: 'Kerolos',
+                      lastName: 'Amiel',
+                      fullName: 'Kerolos Amiel',
+                      email: 'kerolos@example.com',
+                      role: 'Customer',
+                      isActive: true,
+                    },
+                  },
+                  message: 'Current user fetched successfully',
+                  errors: null,
+                },
+              },
+            },
+          },
+          401: {
+            description: 'Unauthenticated or invalid/expired token',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+        },
+      },
+    },
     '/categories': {
       get: {
         tags: ['Catalog'],

@@ -5,6 +5,7 @@ const {
   signAccessToken,
   signRefreshToken,
   verifyRefreshToken,
+  verifyAccessToken,
 } = require('../utils/auth');
 
 function splitFullName(input) {
@@ -233,9 +234,61 @@ async function logoutSession(rawRefreshToken) {
   return { revoked: true };
 }
 
+async function getCurrentUser(rawAccessToken) {
+  if (!rawAccessToken) {
+    const missingTokenError = new Error('Authentication required');
+    missingTokenError.statusCode = 401;
+    throw missingTokenError;
+  }
+
+  let decoded;
+  try {
+    decoded = verifyAccessToken(rawAccessToken);
+  } catch (_err) {
+    const invalidTokenError = new Error('Invalid or expired access token');
+    invalidTokenError.statusCode = 401;
+    throw invalidTokenError;
+  }
+
+  const userId = Number(decoded?.sub);
+  if (!userId) {
+    const invalidPayloadError = new Error('Invalid access token payload');
+    invalidPayloadError.statusCode = 401;
+    throw invalidPayloadError;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      isActive: true,
+      createdAt: true,
+      lastLoginAt: true,
+      role: {
+        select: {
+          id: true,
+          roleName: true,
+        },
+      },
+    },
+  });
+
+  if (!user || !user.isActive) {
+    const unauthorizedError = new Error('User not found or inactive');
+    unauthorizedError.statusCode = 401;
+    throw unauthorizedError;
+  }
+
+  return formatSafeUser(user);
+}
+
 module.exports = {
   registerUser,
   loginUser,
   refreshSession,
   logoutSession,
+  getCurrentUser,
 };

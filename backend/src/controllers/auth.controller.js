@@ -6,6 +6,7 @@ const {
   loginUser,
   refreshSession,
   logoutSession,
+  getCurrentUser,
 } = require('../services/auth.service');
 
 function extractCookie(req, name) {
@@ -21,6 +22,20 @@ function extractCookie(req, name) {
       return decodeURIComponent(rest.join('='));
     }
   }
+  return null;
+}
+
+function extractAccessToken(req) {
+  const cookieToken = extractCookie(req, 'accessToken');
+  if (cookieToken) {
+    return cookieToken;
+  }
+
+  const authHeader = req.headers?.authorization;
+  if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+    return authHeader.slice(7).trim();
+  }
+
   return null;
 }
 
@@ -106,9 +121,22 @@ const logout = asyncHandler(async (req, res) => {
   });
 });
 
+const me = asyncHandler(async (req, res) => {
+  const rawAccessToken = extractAccessToken(req);
+  const user = await getCurrentUser(rawAccessToken);
+
+  return res.status(200).json({
+    success: true,
+    data: { user },
+    message: 'Current user fetched successfully',
+    errors: null,
+  });
+});
+
 module.exports = {
   register,
   login,
   refresh,
   logout,
+  me,
 };
