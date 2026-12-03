@@ -314,6 +314,108 @@ const swaggerDefinition = {
         },
       },
     },
+    '/emails/preview': {
+      get: {
+        tags: ['Emails'],
+        summary: 'Get sandbox/dev email previews (non-production)',
+        parameters: [
+          {
+            in: 'query',
+            name: 'format',
+            schema: {
+              type: 'string',
+              enum: ['json', 'html'],
+            },
+            description: 'Return JSON payload or raw HTML of the latest email preview',
+          },
+        ],
+        responses: {
+          200: {
+            description: 'Email previews retrieved successfully',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: {
+                    previews: [],
+                    latest: null,
+                  },
+                  message: 'Email previews fetched successfully',
+                  errors: null,
+                },
+              },
+              'text/html': {
+                schema: {
+                  type: 'string',
+                },
+              },
+            },
+          },
+          404: {
+            description: 'Email preview is disabled in production',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+        },
+      },
+      post: {
+        tags: ['Emails'],
+        summary: 'Render a sandbox/dev email preview with base layout (non-production)',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              example: {
+                to: 'doctor@lurnexa.test',
+                subject: 'Welcome to Lurnexa',
+                heading: 'Account Confirmation',
+                message: 'Your Lurnexa account has been created.',
+                ctaLabel: 'Explore Catalog',
+                ctaUrl: 'https://lurnexa.test/catalog',
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Email preview rendered successfully',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: {
+                    id: 'preview_123',
+                    mode: 'sandbox-preview',
+                    previewHtml: '<!DOCTYPE html>...',
+                  },
+                  message: 'Email preview rendered successfully',
+                  errors: null,
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+          404: {
+            description: 'Email preview is disabled in production',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+        },
+      },
+    },
     '/categories': {
       get: {
         tags: ['Catalog'],

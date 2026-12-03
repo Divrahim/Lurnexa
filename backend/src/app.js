@@ -5,6 +5,7 @@ const healthRoutes = require('./routes/health.routes');
 const swaggerUi = require('swagger-ui-express');
 const { swaggerSpec } = require('./config/swagger');
 const authRoutes = require('./routes/auth.routes');
+const emailRoutes = require('./routes/email.routes');
 
 const app = express();
 
@@ -20,6 +21,7 @@ app.get('/docs.json', (req, res) => {
 });
 
 app.use('/auth', authRoutes);
+app.use('/emails', emailRoutes);
 
 // routes mount point
 app.use(notFoundHandler);
