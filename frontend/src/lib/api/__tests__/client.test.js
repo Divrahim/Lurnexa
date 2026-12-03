@@ -592,7 +592,8 @@ describe("API error handling and normalization", () => {
     assert.ok(Array.isArray(plain.validationErrors));
     assert.ok(typeof plain.timestamp === "string");
   });
-describe("API token refresh handling", () => {
+
+  describe("API token refresh handling", () => {
   it("refreshes the session once and retries the original request after 401", async () => {
     process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000/api";
 
