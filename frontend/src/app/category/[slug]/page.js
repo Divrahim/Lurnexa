@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
+import SortedProductGrid from "@/components/category/SortedProductGrid";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
-import ProductGrid from "@/components/ui/ProductGrid";
 import { categories, findCategory } from "../categories";
 
 export function generateStaticParams() {
@@ -20,7 +20,7 @@ export default async function CategoryPage({ params }) {
         {label}
       </h1>
       {/* KE-038 is unavailable. Pass normalized results to ProductGrid once confirmed. */}
-      <ProductGrid status="unavailable" />
+      <SortedProductGrid status="unavailable" />
     </main>
   );
 }
