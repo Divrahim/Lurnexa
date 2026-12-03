@@ -504,6 +504,133 @@ const swaggerDefinition = {
         },
       },
     },
+    '/users/me': {
+      patch: {
+        tags: ['Users'],
+        summary: 'Update authenticated user profile fields (firstName, lastName, email)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                properties: {
+                  firstName: { type: 'string', example: 'Kerolos' },
+                  lastName: { type: 'string', nullable: true, example: 'Amiel' },
+                  email: { type: 'string', format: 'email', example: 'kerolos@lurnexa.test' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Profile updated successfully',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: {
+                    user: {
+                      id: 1,
+                      firstName: 'Kerolos',
+                      lastName: 'Amiel',
+                      name: 'Kerolos Amiel',
+                      email: 'kerolos@lurnexa.test',
+                      role: 'Customer',
+                    },
+                  },
+                  message: 'Profile updated successfully',
+                  errors: null,
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+          409: {
+            description: 'Email is already in use',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/users/me/password': {
+      patch: {
+        tags: ['Users'],
+        summary: 'Change authenticated user password after verifying current password',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['currentPassword', 'newPassword'],
+                properties: {
+                  currentPassword: {
+                    type: 'string',
+                    format: 'password',
+                    example: 'OldPassword123',
+                  },
+                  newPassword: { type: 'string', format: 'password', example: 'NewPassword456' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Password changed successfully',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: null,
+                  message: 'Password changed successfully. Please sign in again.',
+                  errors: null,
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Current password is incorrect or validation failed',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+        },
+      },
+    },
     '/categories': {
       get: {
         tags: ['Catalog'],
