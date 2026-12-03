@@ -1,3 +1,10 @@
+import { getSiteOrigin } from "@/lib/site-origin";
+
+const siteOrigin = getSiteOrigin();
+
+export const metadata = siteOrigin
+  ? { alternates: { canonical: new URL("/", siteOrigin) } }
+  : {};
 import HeroBanner from "@/components/home/HeroBanner";
 import Card from "@/components/ui/Card";
 
