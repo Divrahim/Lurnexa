@@ -29,6 +29,11 @@ const swaggerDefinition = {
         name: 'refreshToken',
         description: 'httpOnly, Secure, SameSite cookie containing JWT refresh token (7d)',
       },
+      bearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+      },
     },
     schemas: {
       ApiResponse: {
