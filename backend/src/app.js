@@ -1,12 +1,14 @@
 const express = require('express');
 const { applyCoreMiddlewares, notFoundHandler } = require('./middlewares/coreMiddlewares');
 const errorHandler = require('./middlewares/errorHandler');
+const healthRoutes = require('./routes/health.routes');
 
 const app = express();
 
 app.use(express.json());
 
 applyCoreMiddlewares(app);
+app.use(healthRoutes);
 
 // routes mount point
 app.use(notFoundHandler);
