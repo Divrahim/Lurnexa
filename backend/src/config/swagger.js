@@ -1,0 +1,342 @@
+const swaggerJsdoc = require('swagger-jsdoc');
+const { env } = require('./env');
+
+const swaggerDefinition = {
+  openapi: '3.0.3',
+  info: {
+    title: 'Lurnexa Dental Store API',
+    version: '1.0.0',
+    description:
+      'REST API documentation and contract for Lurnexa Dental Supplies e-commerce platform (JavaScript / Express / Prisma / SQL Server).',
+  },
+  servers: [
+    {
+      url: `http://localhost:${env.PORT || 4000}`,
+      description: 'Local development server',
+    },
+  ],
+  components: {
+    securitySchemes: {
+      cookieAuth: {
+        type: 'apiKey',
+        in: 'cookie',
+        name: 'accessToken',
+        description: 'httpOnly access token cookie',
+      },
+    },
+    schemas: {
+      ApiResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: true },
+          data: { nullable: true },
+          message: { type: 'string', example: 'Operation completed successfully' },
+          errors: { nullable: true, example: null },
+        },
+      },
+      ErrorResponse: {
+        type: 'object',
+        properties: {
+          success: { type: 'boolean', example: false },
+          data: { nullable: true, example: null },
+          message: { type: 'string', example: 'Validation failed' },
+          errors: {
+            nullable: true,
+            example: [{ field: 'email', message: 'Invalid email address' }],
+          },
+        },
+      },
+      PaginationMeta: {
+        type: 'object',
+        properties: {
+          page: { type: 'integer', example: 1 },
+          pageSize: { type: 'integer', example: 12 },
+          total: { type: 'integer', example: 48 },
+          totalPages: { type: 'integer', example: 4 },
+        },
+      },
+    },
+  },
+  paths: {
+    '/health': {
+      get: {
+        tags: ['Health'],
+        summary: 'Check API and SQL Server database health',
+        responses: {
+          200: {
+            description: 'API and database are healthy',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: {
+                    status: 'ok',
+                    database: 'connected',
+                  },
+                  message: 'Service and database are healthy',
+                  errors: null,
+                },
+              },
+            },
+          },
+          500: {
+            description: 'Database connection error',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/auth/register': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Register a new customer account',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              example: {
+                firstName: 'Kerolos',
+                lastName: 'Amiel',
+                email: 'kerolos@example.com',
+                phone: '+201000000000',
+                password: 'StrongPassword@123',
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Customer registered',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: {
+                    id: 1,
+                    firstName: 'Kerolos',
+                    lastName: 'Amiel',
+                    email: 'kerolos@example.com',
+                    role: 'Customer',
+                  },
+                  message: 'Registered successfully',
+                  errors: null,
+                },
+              },
+            },
+          },
+          409: {
+            description: 'Email already exists',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/auth/login': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Login with email and password',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              example: {
+                email: 'owner@lurnexa.local',
+                password: 'ChangeMe@123',
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Authenticated successfully',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: {
+                    user: {
+                      id: 1,
+                      firstName: 'Store',
+                      lastName: 'Owner',
+                      email: 'owner@lurnexa.local',
+                      role: 'StoreOwner',
+                    },
+                  },
+                  message: 'Login successful',
+                  errors: null,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/categories': {
+      get: {
+        tags: ['Catalog'],
+        summary: 'List active categories',
+        responses: {
+          200: {
+            description: 'Active categories list',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: [
+                    {
+                      id: 1,
+                      categoryName: 'Endodontics',
+                      description: 'Root canal instruments, files, and obturation supplies',
+                      imageUrl: '/images/categories/endodontics.jpg',
+                      isActive: true,
+                    },
+                  ],
+                  message: 'Categories fetched successfully',
+                  errors: null,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/brands': {
+      get: {
+        tags: ['Catalog'],
+        summary: 'List active brands',
+        responses: {
+          200: {
+            description: 'Active brands list',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: [
+                    {
+                      id: 1,
+                      brandName: '3M ESPE',
+                      logoUrl: '/images/brands/3m-espe.png',
+                      isActive: true,
+                    },
+                  ],
+                  message: 'Brands fetched successfully',
+                  errors: null,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/products': {
+      get: {
+        tags: ['Catalog'],
+        summary: 'List active products with filters, sorting, and pagination',
+        parameters: [
+          { in: 'query', name: 'categoryId', schema: { type: 'integer' } },
+          { in: 'query', name: 'brandId', schema: { type: 'integer' } },
+          { in: 'query', name: 'q', schema: { type: 'string' } },
+          { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+          { in: 'query', name: 'pageSize', schema: { type: 'integer', default: 12 } },
+        ],
+        responses: {
+          200: {
+            description: 'Paginated products list',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: {
+                    items: [
+                      {
+                        id: 1,
+                        productName: 'Filtek Universal Restorative Composite Syringe',
+                        sku: 'DEN-COMP-001',
+                        price: '1450.00',
+                        inStock: true,
+                        primaryImage: '/images/products/composite-syringe-1.jpg',
+                      },
+                    ],
+                    meta: {
+                      page: 1,
+                      pageSize: 12,
+                      total: 4,
+                      totalPages: 1,
+                    },
+                  },
+                  message: 'Products fetched successfully',
+                  errors: null,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/orders': {
+      post: {
+        tags: ['Orders & Billing'],
+        summary: 'Place an order (Cash on Delivery)',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              example: {
+                addressId: 1,
+                paymentMethodId: 1,
+                couponCode: 'DENTAL10',
+                notes: 'Deliver before 4 PM',
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Order created with invoice (14% tax)',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: {
+                    orderId: 10,
+                    orderNumber: 10010,
+                    status: 'Pending',
+                    invoice: {
+                      invoiceNumber: 20010,
+                      subtotal: '1450.00',
+                      discountAmount: '0.00',
+                      shippingCost: '50.00',
+                      taxRate: '14.00',
+                      taxAmount: '210.00',
+                      totalAmount: '1710.00',
+                      invoiceStatus: 'Unpaid',
+                    },
+                  },
+                  message: 'Order placed successfully',
+                  errors: null,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+  },
+};
+
+const options = {
+  definition: swaggerDefinition,
+  apis: ['./src/routes/*.js'],
+};
+
+const swaggerSpec = swaggerJsdoc(options);
+
+module.exports = { swaggerSpec };
