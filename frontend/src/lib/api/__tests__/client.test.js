@@ -592,4 +592,140 @@ describe("API error handling and normalization", () => {
     assert.ok(Array.isArray(plain.validationErrors));
     assert.ok(typeof plain.timestamp === "string");
   });
+describe("API token refresh handling", () => {
+  it("refreshes the session once and retries the original request after 401", async () => {
+    process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000/api";
+
+    let requestCalls = 0;
+    let refreshCalls = 0;
+
+    const client = createApiClient({
+      fetchImpl: async () => {
+        requestCalls += 1;
+
+        if (requestCalls === 1) {
+          return jsonResponse({ message: "Unauthorized" }, { status: 401 });
+        }
+
+        return jsonResponse({ data: "success" });
+      },
+      refreshSession: async () => {
+        refreshCalls += 1;
+      },
+    });
+
+    const result = await client.get("/profile");
+
+    assert.deepEqual(result, { data: "success" });
+    assert.equal(requestCalls, 2);
+    assert.equal(refreshCalls, 1);
+  });
+
+  it("calls the unauthorized handler when refresh fails", async () => {
+    process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000/api";
+
+    let refreshCalls = 0;
+    let logoutCalls = 0;
+
+    const client = createApiClient({
+      fetchImpl: async () =>
+        jsonResponse({ message: "Unauthorized" }, { status: 401 }),
+      refreshSession: async () => {
+        refreshCalls += 1;
+        throw new Error("Refresh failed");
+      },
+      onRefreshFailure: async () => {
+        logoutCalls += 1;
+      },
+    });
+
+    await assert.rejects(
+      () => client.get("/profile"),
+      (error) => error.status === 401
+    );
+
+    assert.equal(refreshCalls, 1);
+    assert.equal(logoutCalls, 1);
+  });
+
+  it("does not refresh more than once for the same request", async () => {
+    process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000/api";
+
+    let requestCalls = 0;
+    let refreshCalls = 0;
+
+    const client = createApiClient({
+      fetchImpl: async () => {
+        requestCalls += 1;
+        return jsonResponse({ message: "Unauthorized" }, { status: 401 });
+      },
+      refreshSession: async () => {
+        refreshCalls += 1;
+      },
+    });
+
+    await assert.rejects(
+      () => client.get("/profile"),
+      (error) => error.status === 401
+    );
+
+    assert.equal(requestCalls, 2);
+    assert.equal(refreshCalls, 1);
+  });
+
+  it("shares one refresh operation across concurrent 401 responses", async () => {
+    process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000/api";
+
+    let requestCalls = 0;
+    let refreshCalls = 0;
+
+    const client = createApiClient({
+      fetchImpl: async () => {
+        requestCalls += 1;
+
+        if (requestCalls <= 3) {
+          return jsonResponse({ message: "Unauthorized" }, { status: 401 });
+        }
+
+        return jsonResponse({ data: "success" });
+      },
+      refreshSession: async () => {
+        refreshCalls += 1;
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      },
+    });
+
+    const results = await Promise.all([
+      client.get("/profile"),
+      client.get("/settings"),
+      client.get("/dashboard"),
+    ]);
+
+    assert.equal(results.length, 3);
+    assert.equal(requestCalls, 6);
+    assert.equal(refreshCalls, 1);
+  });
+
+  it("does not refresh the session for 403 responses", async () => {
+    process.env.NEXT_PUBLIC_API_URL = "http://localhost:5000/api";
+
+    let refreshCalls = 0;
+
+    const client = createApiClient({
+      fetchImpl: async () =>
+        jsonResponse({ message: "Forbidden" }, { status: 403 }),
+      refreshSession: async () => {
+        refreshCalls += 1;
+      },
+    });
+
+    await assert.rejects(
+      () => client.get("/admin"),
+      (error) => error.status === 403
+    );
+
+    assert.equal(refreshCalls, 0);
+  });
+});
+
 });
