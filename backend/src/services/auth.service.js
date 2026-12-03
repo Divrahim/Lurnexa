@@ -1,5 +1,10 @@
 const { prisma } = require('../config/prisma');
-const { hashPassword } = require('../utils/auth');
+const {
+  hashPassword,
+  verifyPassword,
+  signAccessToken,
+  signRefreshToken,
+} = require('../utils/auth');
 
 function splitFullName(input) {
   if (input.firstName && input.lastName) {
@@ -16,6 +21,20 @@ function splitFullName(input) {
   return {
     firstName: parts[0] || 'Customer',
     lastName: parts.slice(1).join(' ') || null,
+  };
+}
+
+function formatSafeUser(userRecord) {
+  return {
+    id: userRecord.id,
+    firstName: userRecord.firstName,
+    lastName: userRecord.lastName,
+    fullName: [userRecord.firstName, userRecord.lastName].filter(Boolean).join(' '),
+    email: userRecord.email,
+    role: userRecord.role ? userRecord.role.roleName : 'Customer',
+    isActive: userRecord.isActive,
+    createdAt: userRecord.createdAt,
+    lastLoginAt: userRecord.lastLoginAt,
   };
 }
 
@@ -60,6 +79,7 @@ async function registerUser(payload) {
       email: true,
       isActive: true,
       createdAt: true,
+      lastLoginAt: true,
       role: {
         select: {
           id: true,
@@ -69,13 +89,74 @@ async function registerUser(payload) {
     },
   });
 
+  return formatSafeUser(createdUser);
+}
+
+async function loginUser({ email, password }) {
+  const user = await prisma.user.findFirst({
+    where: { email },
+    include: {
+      role: {
+        select: {
+          id: true,
+          roleName: true,
+        },
+      },
+    },
+  });
+
+  const isPasswordValid = user ? await verifyPassword(password, user.password) : false;
+
+  if (!user || !isPasswordValid) {
+    const authError = new Error('Invalid email or password');
+    authError.statusCode = 401;
+    throw authError;
+  }
+
+  if (!user.isActive) {
+    const inactiveError = new Error('Account is inactive');
+    inactiveError.statusCode = 401;
+    throw inactiveError;
+  }
+
+  const updatedUser = await prisma.user.update({
+    where: { id: user.id },
+    data: { lastLoginAt: new Date() },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      isActive: true,
+      createdAt: true,
+      lastLoginAt: true,
+      role: {
+        select: {
+          id: true,
+          roleName: true,
+        },
+      },
+    },
+  });
+
+  const safeUser = formatSafeUser(updatedUser);
+  const tokenPayload = {
+    sub: safeUser.id,
+    role: safeUser.role,
+    email: safeUser.email,
+  };
+
+  const accessToken = signAccessToken(tokenPayload);
+  const refreshToken = signRefreshToken(tokenPayload);
+
   return {
-    ...createdUser,
-    fullName: [createdUser.firstName, createdUser.lastName].filter(Boolean).join(' '),
-    role: createdUser.role ? createdUser.role.roleName : 'Customer',
+    user: safeUser,
+    accessToken,
+    refreshToken,
   };
 }
 
 module.exports = {
   registerUser,
+  loginUser,
 };

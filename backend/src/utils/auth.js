@@ -134,6 +134,20 @@ function clearAuthCookies(res) {
   res.clearCookie(REFRESH_COOKIE_NAME, clearOptions);
 }
 
+function getCookieValue(req, cookieName) {
+  const rawCookie = req.headers?.cookie;
+  if (!rawCookie) return null;
+
+  const parts = rawCookie.split(';');
+  for (const part of parts) {
+    const [rawKey, ...rest] = part.trim().split('=');
+    if (rawKey === cookieName) {
+      return decodeURIComponent(rest.join('='));
+    }
+  }
+  return null;
+}
+
 module.exports = {
   ACCESS_COOKIE_NAME,
   REFRESH_COOKIE_NAME,
@@ -146,4 +160,5 @@ module.exports = {
   hashToken,
   setAuthCookies,
   clearAuthCookies,
+  getCookieValue,
 };

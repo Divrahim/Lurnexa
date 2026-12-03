@@ -23,6 +23,17 @@ const registerSchema = z
     path: ['name'],
   });
 
+const loginSchema = z.object({
+  email: z
+    .string()
+    .trim()
+    .email('Valid email is required')
+    .max(255)
+    .transform((v) => v.toLowerCase()),
+  password: z.string().min(1, 'Password is required').max(128),
+});
+
 module.exports = {
   registerSchema,
+  loginSchema,
 };
