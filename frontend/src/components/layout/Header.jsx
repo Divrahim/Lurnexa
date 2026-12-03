@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import DropdownMenu from "../ui/DropdownMenu";
+import MobileNavigation, { CategoryNavigation } from "./MobileNavigation";
 
 const focus =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -272,6 +273,10 @@ export default function Header({
           )}
         </Link>
         <div className="flex items-center gap-8px sm:gap-12px">
+          <MobileNavigation
+            activeCategoryHref={activeCategoryHref}
+            categories={categories}
+          />
           <HeaderAction
             Icon={Heart}
             label="Wishlist"
@@ -300,23 +305,10 @@ export default function Header({
             onSearchChange={onSearchChange}
             value={searchValue}
           />
-          <nav aria-label="Product categories" className="min-w-0">
-            <ul className="grid grid-cols-2 gap-4px sm:grid-cols-4">
-              {categories.map(({ href, label }) => (
-                <li key={href} className="min-w-0">
-                  <Link
-                    href={href}
-                    aria-current={
-                      href === activeCategoryHref ? "page" : undefined
-                    }
-                    className={`grid h-full min-h-32px place-items-center rounded-md px-8px py-4px text-center text-14px font-semibold wrap-anywhere text-primary hover:bg-card aria-[current=page]:bg-card aria-[current=page]:underline ${focus}`}
-                  >
-                    {label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <CategoryNavigation
+            activeCategoryHref={activeCategoryHref}
+            categories={categories}
+          />
         </div>
       </div>
     </header>
