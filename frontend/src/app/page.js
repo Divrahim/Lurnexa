@@ -1,5 +1,6 @@
 import HomeCategoryCards from "@/components/home/HomeCategoryCards";
 import HomeFeaturedProducts from "@/components/home/HomeFeaturedProducts";
+import HomeNewArrivals from "@/components/home/HomeNewArrivals";
 import HeroBanner from "@/components/home/HeroBanner";
 import Card from "@/components/ui/Card";
 
@@ -13,6 +14,7 @@ export default function Home() {
       />
       <HomeCategoryCards />
       <HomeFeaturedProducts />
+      <HomeNewArrivals />
       <Card
         id="supply-guide"
         tabIndex={-1}
