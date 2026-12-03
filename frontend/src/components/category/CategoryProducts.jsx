@@ -1,15 +1,20 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { Dialog } from "radix-ui";
 import { useEffect, useId, useRef, useState } from "react";
 import Badge from "../ui/Badge";
 import Card from "../ui/Card";
 import ProductGrid from "../ui/ProductGrid";
+import { ProductSortControl } from "./SortedProductGrid";
 import {
-  filterProducts,
-  getPriceBounds,
-  getProductFilterOptions,
-} from "./product-filters";
+  clearCategoryFilters,
+  paginateCategoryProducts,
+  readCategoryQuery,
+  updateCategoryQuery,
+} from "./category-query";
+import { filterProducts, getProductFilterOptions } from "./product-filters";
+import { canSortProductPrices, sortProducts } from "./product-sorting";
 
 const desktopQuery = "(min-width: 64rem)";
 const focus =
@@ -25,6 +30,7 @@ function FilterFields({
   error,
   onBrandChange,
   onPriceChange,
+  onPriceCommit,
   onClear,
   canClear,
 }) {
@@ -73,8 +79,8 @@ function FilterFields({
             </legend>
             <div className="grid gap-8px">
               {[
-                ["min", "Minimum price", minimum],
-                ["max", "Maximum price", maximum],
+                ["minPrice", "Minimum price", minimum],
+                ["maxPrice", "Maximum price", maximum],
               ].map(([name, label, entry]) => (
                 <label key={name} className="grid min-w-0 gap-4px text-14px">
                   {label}
@@ -89,6 +95,16 @@ function FilterFields({
                     onChange={(event) =>
                       onPriceChange(name, event.target.value)
                     }
+                    onBlur={() => onPriceCommit(name)}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "Enter" &&
+                        !event.nativeEvent.isComposing
+                      ) {
+                        event.preventDefault();
+                        event.currentTarget.blur();
+                      }
+                    }}
                   />
                 </label>
               ))}
@@ -189,54 +205,142 @@ function FilterDrawer({ activeCount, desktopHeading, fields, resultSummary }) {
   );
 }
 
-/**
- * Filters the complete normalized category listing supplied by the parent.
- * ProductGrid owns listing states and the parent owns retrieval and retry.
- */
+function readLocationQuery() {
+  return new URLSearchParams(window.location.search);
+}
+
+function writeQuery(current, next, method = "pushState") {
+  const query = next.toString();
+  if (query === current.toString()) return;
+  const { pathname, hash } = window.location;
+  window.history[method](
+    null,
+    "",
+    `${pathname}${query ? `?${query}` : ""}${hash}`,
+  );
+}
+
+function changeQuery(changes) {
+  const current = readLocationQuery();
+  writeQuery(current, updateCategoryQuery(current, changes));
+}
+
+// Validate before slicing so paging cannot hide a ProductGrid error.
+function canPaginate(products) {
+  const ids = new Set();
+  for (const product of products) {
+    if (!product || typeof product !== "object") return false;
+    const { id, name, brand, headingAs } = product;
+    const validId =
+      (typeof id === "string" && id.trim()) || Number.isSafeInteger(id);
+    if (
+      !validId ||
+      typeof name !== "string" ||
+      !name.trim() ||
+      (brand != null && typeof brand !== "string") ||
+      (headingAs !== undefined &&
+        !["h2", "h3", "h4", "h5", "h6"].includes(headingAs)) ||
+      ids.has(String(id))
+    ) {
+      return false;
+    }
+    ids.add(String(id));
+  }
+  return true;
+}
+
+/** The parent supplies the complete normalized listing and owns retrieval. */
 export default function CategoryProducts({ status, products, onRetry }) {
-  const [selected, setSelected] = useState([]);
-  const [minimum, setMinimum] = useState("");
-  const [maximum, setMaximum] = useState("");
+  const params = useSearchParams();
+  const query = params.toString();
+  const [priceDraft, setPriceDraft] = useState(null);
+  if (priceDraft && priceDraft.query !== query) setPriceDraft(null);
+  const draft = priceDraft?.query === query ? priceDraft : null;
   const desktopHeading = useRef(null);
-  const enabled =
-    status === "ready" && Array.isArray(products) && products.length > 0;
+  const ready = status === "ready" && Array.isArray(products);
+  const enabled = ready && products.length > 0;
   const options = getProductFilterOptions(enabled ? products : []);
-  const bounds = getPriceBounds(minimum, maximum, options.currency);
-  const brands = selected.filter((brand) => options.brands.includes(brand));
+  const state = readCategoryQuery(params, options.currency);
+  const brands = state.brands.filter((brand) => options.brands.includes(brand));
   const filtered = enabled
     ? filterProducts(products, {
         brands,
         currency: options.currency,
-        ...bounds,
+        min: state.min,
+        max: state.max,
       })
     : products;
+  const pageable = ready && canPaginate(filtered);
+  const sortable = pageable && filtered.length > 1;
+  const priceSortable = sortable && canSortProductPrices(filtered);
+  const order =
+    !priceSortable &&
+    (state.sort === "price-asc" || state.sort === "price-desc")
+      ? "default"
+      : state.sort;
+  const pagination = pageable
+    ? paginateCategoryProducts(sortProducts(filtered, order), state.page)
+    : null;
+  const page = pagination?.page;
+  const totalPages = pagination?.totalPages ?? 0;
+
+  useEffect(() => {
+    if (page === undefined) return;
+    const current = readLocationQuery();
+    if (current.toString() !== query) return;
+    writeQuery(current, updateCategoryQuery(current, { page }), "replaceState");
+  }, [page, query]);
+
   const activeCount =
-    brands.length + Number(bounds.min !== null) + Number(bounds.max !== null);
+    brands.length + Number(state.min !== null) + Number(state.max !== null);
   const resultSummary = enabled
     ? `${filtered.length} ${filtered.length === 1 ? "product" : "products"}`
     : null;
   const fields = {
     options,
     enabled,
-    selected,
-    minimum,
-    maximum,
-    error: bounds.error,
-    onBrandChange: (brand, checked) =>
-      setSelected((previous) =>
-        checked
-          ? [...previous, brand]
-          : previous.filter((item) => item !== brand),
-      ),
-    onPriceChange: (name, entry) =>
-      (name === "min" ? setMinimum : setMaximum)(entry),
-    onClear: () => {
-      setSelected([]);
-      setMinimum("");
-      setMaximum("");
+    selected: brands,
+    minimum: draft?.minPrice ?? state.minPrice,
+    maximum: draft?.maxPrice ?? state.maxPrice,
+    error: state.error,
+    onBrandChange: (brand, checked) => {
+      const current = readLocationQuery();
+      const { brands: selected } = readCategoryQuery(current);
+      const next = checked
+        ? [...selected, brand]
+        : selected.filter((item) => item !== brand);
+      writeQuery(current, updateCategoryQuery(current, { brands: next }));
     },
-    canClear: selected.length > 0 || Boolean(minimum || maximum),
+    onPriceChange: (name, entry) => setPriceDraft({ query, [name]: entry }),
+    onPriceCommit: (name) => {
+      if (draft?.[name] === undefined) return;
+      const current = readLocationQuery();
+      setPriceDraft(null);
+      if (current.toString() !== draft.query) return;
+      writeQuery(
+        current,
+        updateCategoryQuery(current, { [name]: draft[name] }),
+      );
+    },
+    onClear: () => {
+      const current = readLocationQuery();
+      setPriceDraft(null);
+      writeQuery(current, clearCategoryFilters(current));
+    },
+    canClear:
+      params.has("brand") ||
+      params.has("minPrice") ||
+      params.has("maxPrice") ||
+      Boolean(draft),
   };
+
+  function movePage(offset) {
+    const current = readLocationQuery();
+    const { page: requestedPage } = readCategoryQuery(current);
+    const currentPage = Math.min(totalPages, requestedPage);
+    const nextPage = Math.max(1, Math.min(totalPages, currentPage + offset));
+    writeQuery(current, updateCategoryQuery(current, { page: nextPage }));
+  }
 
   return (
     <div className="grid min-w-0 items-start gap-16px lg:grid-cols-[24rem_minmax(0,1fr)]">
@@ -265,12 +369,51 @@ export default function CategoryProducts({ status, products, onRetry }) {
             {resultSummary}
           </p>
         )}
+        <div className="min-w-0 sm:justify-self-end">
+          <ProductSortControl
+            value={order}
+            onChange={(sort) => changeQuery({ sort })}
+            disabled={!sortable}
+            priceDisabled={!priceSortable}
+          />
+          {sortable && !priceSortable && (
+            <p className="mt-4px text-14px">
+              Price sorting requires prices in a single currency.
+            </p>
+          )}
+        </div>
         <ProductGrid
-          products={filtered}
+          products={pagination?.products ?? filtered}
           status={status}
           onRetry={onRetry}
           columns={3}
         />
+        {totalPages > 1 && (
+          <nav
+            aria-label="Product pagination"
+            className="flex flex-wrap items-center justify-center gap-8px"
+          >
+            <button
+              type="button"
+              className={secondaryButton}
+              disabled={page === 1}
+              onClick={() => movePage(-1)}
+            >
+              Previous
+            </button>
+            <span aria-current="page" role="status">
+              Page {page} of {totalPages}
+            </span>
+            <button
+              type="button"
+              className={secondaryButton}
+              disabled={page === totalPages}
+              onClick={() => movePage(1)}
+            >
+              Next
+            </button>
+          </nav>
+        )}
       </div>
     </div>
   );

@@ -1,6 +1,8 @@
 import { notFound } from "next/navigation";
-import SortedProductGrid from "@/components/category/SortedProductGrid";
+import { Suspense } from "react";
+import CategoryProducts from "@/components/category/CategoryProducts";
 import Breadcrumbs from "@/components/ui/Breadcrumbs";
+import { ProductGridSkeleton } from "@/components/ui/ProductGrid";
 import { categories, findCategory } from "../categories";
 
 export function generateStaticParams() {
@@ -19,8 +21,10 @@ export default async function CategoryPage({ params }) {
       <h1 className="text-36px font-semibold wrap-anywhere text-primary sm:text-44px">
         {label}
       </h1>
-      {/* KE-038 is unavailable. Pass normalized results to ProductGrid once confirmed. */}
-      <SortedProductGrid status="unavailable" />
+      {/* KE-038 is unavailable. Supply the full normalized listing when confirmed. */}
+      <Suspense fallback={<ProductGridSkeleton columns={3} count={3} />}>
+        <CategoryProducts key={slug} status="unavailable" />
+      </Suspense>
     </main>
   );
 }
