@@ -105,10 +105,8 @@ const swaggerDefinition = {
           content: {
             'application/json': {
               example: {
-                firstName: 'Kerolos',
-                lastName: 'Amiel',
+                name: 'Kerolos Amiel',
                 email: 'kerolos@example.com',
-                phone: '+201000000000',
                 password: 'StrongPassword@123',
               },
             },
@@ -116,21 +114,33 @@ const swaggerDefinition = {
         },
         responses: {
           201: {
-            description: 'Customer registered',
+            description: 'Customer registered successfully',
             content: {
               'application/json': {
                 example: {
                   success: true,
                   data: {
-                    id: 1,
-                    firstName: 'Kerolos',
-                    lastName: 'Amiel',
-                    email: 'kerolos@example.com',
-                    role: 'Customer',
+                    user: {
+                      id: 1,
+                      firstName: 'Kerolos',
+                      lastName: 'Amiel',
+                      fullName: 'Kerolos Amiel',
+                      email: 'kerolos@example.com',
+                      role: 'Customer',
+                      isActive: true,
+                    },
                   },
-                  message: 'Registered successfully',
+                  message: 'Account registered successfully',
                   errors: null,
                 },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
               },
             },
           },
@@ -148,7 +158,7 @@ const swaggerDefinition = {
     '/auth/login': {
       post: {
         tags: ['Auth'],
-        summary: 'Login with email and password',
+        summary: 'Login with email and password (sets httpOnly cookies)',
         requestBody: {
           required: true,
           content: {
@@ -179,6 +189,22 @@ const swaggerDefinition = {
                   message: 'Login successful',
                   errors: null,
                 },
+              },
+            },
+          },
+          401: {
+            description: 'Invalid credentials or inactive account',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+          429: {
+            description: 'Too many login attempts',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
               },
             },
           },

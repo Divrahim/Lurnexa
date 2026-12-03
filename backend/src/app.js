@@ -4,6 +4,7 @@ const errorHandler = require('./middlewares/errorHandler');
 const healthRoutes = require('./routes/health.routes');
 const swaggerUi = require('swagger-ui-express');
 const { swaggerSpec } = require('./config/swagger');
+const authRoutes = require('./routes/auth.routes');
 
 const app = express();
 
@@ -17,6 +18,8 @@ app.get('/docs.json', (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   res.send(swaggerSpec);
 });
+
+app.use('/auth', authRoutes);
 
 // routes mount point
 app.use(notFoundHandler);
