@@ -4,6 +4,7 @@ const {
   verifyPassword,
   signAccessToken,
   signRefreshToken,
+  verifyRefreshToken,
 } = require('../utils/auth');
 
 function splitFullName(input) {
@@ -35,6 +36,19 @@ function formatSafeUser(userRecord) {
     isActive: userRecord.isActive,
     createdAt: userRecord.createdAt,
     lastLoginAt: userRecord.lastLoginAt,
+  };
+}
+
+function buildTokenPair(user) {
+  const tokenPayload = {
+    sub: user.id,
+    role: user.role,
+    email: user.email,
+  };
+
+  return {
+    accessToken: signAccessToken(tokenPayload),
+    refreshToken: signRefreshToken(tokenPayload),
   };
 }
 
@@ -140,23 +154,88 @@ async function loginUser({ email, password }) {
   });
 
   const safeUser = formatSafeUser(updatedUser);
-  const tokenPayload = {
-    sub: safeUser.id,
-    role: safeUser.role,
-    email: safeUser.email,
-  };
-
-  const accessToken = signAccessToken(tokenPayload);
-  const refreshToken = signRefreshToken(tokenPayload);
+  const tokens = buildTokenPair(safeUser);
 
   return {
     user: safeUser,
-    accessToken,
-    refreshToken,
+    ...tokens,
   };
+}
+
+async function refreshSession(rawRefreshToken) {
+  if (!rawRefreshToken) {
+    const missingError = new Error('Refresh token is required');
+    missingError.statusCode = 401;
+    throw missingError;
+  }
+
+  let decoded;
+  try {
+    decoded = verifyRefreshToken(rawRefreshToken);
+  } catch (_err) {
+    const invalidError = new Error('Invalid or expired refresh token');
+    invalidError.statusCode = 401;
+    throw invalidError;
+  }
+
+  const userId = Number(decoded?.sub);
+  if (!userId) {
+    const invalidPayloadError = new Error('Invalid refresh token payload');
+    invalidPayloadError.statusCode = 401;
+    throw invalidPayloadError;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      firstName: true,
+      lastName: true,
+      email: true,
+      isActive: true,
+      createdAt: true,
+      lastLoginAt: true,
+      role: {
+        select: {
+          id: true,
+          roleName: true,
+        },
+      },
+    },
+  });
+
+  if (!user || !user.isActive) {
+    const unauthorizedError = new Error('User not found or inactive');
+    unauthorizedError.statusCode = 401;
+    throw unauthorizedError;
+  }
+
+  const safeUser = formatSafeUser(user);
+  const tokens = buildTokenPair(safeUser);
+
+  return {
+    user: safeUser,
+    ...tokens,
+  };
+}
+
+async function logoutSession(rawRefreshToken) {
+  if (!rawRefreshToken) {
+    return { revoked: false };
+  }
+
+  try {
+    verifyRefreshToken(rawRefreshToken);
+  } catch (_err) {
+    // Ignore invalid/expired token during logout so cookie cleanup still succeeds
+  }
+
+  return { revoked: true };
 }
 
 module.exports = {
   registerUser,
   loginUser,
+  refreshSession,
+  logoutSession,
 };

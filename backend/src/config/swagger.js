@@ -211,6 +211,64 @@ const swaggerDefinition = {
         },
       },
     },
+    '/auth/refresh': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Rotate refresh token and issue new auth cookies',
+        responses: {
+          200: {
+            description: 'Tokens rotated successfully',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: {
+                    user: {
+                      id: 1,
+                      firstName: 'Store',
+                      lastName: 'Owner',
+                      email: 'owner@lurnexa.local',
+                      role: 'StoreOwner',
+                    },
+                  },
+                  message: 'Token refreshed successfully',
+                  errors: null,
+                },
+              },
+            },
+          },
+          401: {
+            description: 'Missing, invalid, or expired refresh token',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/auth/logout': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Logout and clear authentication cookies',
+        responses: {
+          200: {
+            description: 'Logged out successfully',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: null,
+                  message: 'Logged out successfully',
+                  errors: null,
+                },
+              },
+            },
+          },
+        },
+      },
+    },
     '/categories': {
       get: {
         tags: ['Catalog'],

@@ -33,7 +33,15 @@ const loginSchema = z.object({
   password: z.string().min(1, 'Password is required').max(128),
 });
 
+const refreshSchema = z
+  .object({
+    refreshToken: z.string().trim().min(1).optional(),
+  })
+  .optional()
+  .default({});
+
 module.exports = {
   registerSchema,
   loginSchema,
+  refreshSchema,
 };
