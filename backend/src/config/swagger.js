@@ -21,7 +21,13 @@ const swaggerDefinition = {
         type: 'apiKey',
         in: 'cookie',
         name: 'accessToken',
-        description: 'httpOnly access token cookie',
+        description: 'httpOnly, Secure, SameSite cookie containing JWT access token (15m)',
+      },
+      refreshCookieAuth: {
+        type: 'apiKey',
+        in: 'cookie',
+        name: 'refreshToken',
+        description: 'httpOnly, Secure, SameSite cookie containing JWT refresh token (7d)',
       },
     },
     schemas: {
