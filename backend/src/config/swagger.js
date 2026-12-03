@@ -695,6 +695,93 @@ const swaggerDefinition = {
           },
         },
       },
+      post: {
+        tags: ['Admin Users'],
+        summary:
+          'Create a staff user (StoreOwner or OrdersAdmin) and email temporary password (StoreOwner only)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email', 'role'],
+                properties: {
+                  firstName: { type: 'string', example: 'Ebrahim' },
+                  lastName: { type: 'string', nullable: true, example: 'Mahmoud' },
+                  name: { type: 'string', example: 'Ebrahim Mahmoud' },
+                  email: { type: 'string', format: 'email', example: 'ebrahim.staff@lurnexa.test' },
+                  role: {
+                    type: 'string',
+                    enum: ['StoreOwner', 'OrdersAdmin'],
+                    example: 'OrdersAdmin',
+                  },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          201: {
+            description: 'Staff user created and temporary password email sent',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: {
+                    user: {
+                      id: 5,
+                      firstName: 'Ebrahim',
+                      lastName: 'Mahmoud',
+                      fullName: 'Ebrahim Mahmoud',
+                      email: 'ebrahim.staff@lurnexa.test',
+                      role: 'OrdersAdmin',
+                      roleId: 3,
+                      isActive: true,
+                    },
+                    temporaryPassword: 'Lnx#Sample9A',
+                  },
+                  message: 'Staff user created successfully and temporary password email sent',
+                  errors: null,
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed (invalid role or missing fields)',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: StoreOwner role required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+          409: {
+            description: 'Email is already registered',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+        },
+      },
     },
     '/categories': {
       get: {

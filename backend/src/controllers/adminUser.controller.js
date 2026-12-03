@@ -1,6 +1,9 @@
 const { asyncHandler } = require('../utils');
-const { listUsersQuerySchema } = require('../validators/adminUser.validator');
-const { listUsersForAdmin } = require('../services/adminUser.service');
+const {
+  listUsersQuerySchema,
+  createStaffUserSchema,
+} = require('../validators/adminUser.validator');
+const { listUsersForAdmin, createStaffUser } = require('../services/adminUser.service');
 
 const getAdminUsers = asyncHandler(async (req, res) => {
   const parsed = listUsersQuerySchema.safeParse(req.query || {});
@@ -23,6 +26,28 @@ const getAdminUsers = asyncHandler(async (req, res) => {
   });
 });
 
+const postAdminUser = asyncHandler(async (req, res) => {
+  const parsed = createStaffUserSchema.safeParse(req.body || {});
+  if (!parsed.success) {
+    return res.status(400).json({
+      success: false,
+      data: null,
+      message: 'Validation failed',
+      errors: parsed.error.flatten().fieldErrors,
+    });
+  }
+
+  const result = await createStaffUser(parsed.data);
+
+  return res.status(201).json({
+    success: true,
+    data: result,
+    message: 'Staff user created successfully and temporary password email sent',
+    errors: null,
+  });
+});
+
 module.exports = {
   getAdminUsers,
+  postAdminUser,
 };

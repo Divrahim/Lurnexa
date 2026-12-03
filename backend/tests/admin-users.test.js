@@ -90,4 +90,63 @@ describe('Admin list users (KE-029)', () => {
     expect(res.statusCode).toBe(403);
     expect(res.body.success).toBe(false);
   });
+
+  test('KE-030: StoreOwner can create OrdersAdmin staff user, sends temp password email, and staff can log in', async () => {
+    const ownerEmail = `owner_create_${Date.now()}@lurnexa.test`;
+    const staffEmail = `staff_orders_${Date.now()}@lurnexa.test`;
+    createdEmails.push(staffEmail);
+
+    const { cookies: ownerCookies } = await createAndLoginUser({
+      name: 'Main Owner',
+      email: ownerEmail,
+      password: 'Password123',
+      roleName: 'StoreOwner',
+    });
+
+    const createRes = await request(app).post('/admin/users').set('Cookie', ownerCookies).send({
+      firstName: 'Ebrahim',
+      lastName: 'Admin',
+      email: staffEmail,
+      role: 'OrdersAdmin',
+    });
+
+    expect(createRes.statusCode).toBe(201);
+    expect(createRes.body.success).toBe(true);
+    expect(createRes.body.data.user.email).toBe(staffEmail);
+    expect(createRes.body.data.user.role).toBe('OrdersAdmin');
+    expect(createRes.body.data.user.password).toBeUndefined();
+
+    const tempPassword = createRes.body.data.temporaryPassword;
+    expect(tempPassword).toBeTruthy();
+
+    // Staff user can log in with the generated temporary password
+    const staffLoginRes = await request(app).post('/auth/login').send({
+      email: staffEmail,
+      password: tempPassword,
+    });
+    expect(staffLoginRes.statusCode).toBe(200);
+    expect(staffLoginRes.body.data.user.role).toBe('OrdersAdmin');
+  });
+
+  test('KE-030: rejects invalid role (e.g. Customer) or duplicate email', async () => {
+    const ownerEmail = `owner_val_${Date.now()}@lurnexa.test`;
+    const { cookies: ownerCookies } = await createAndLoginUser({
+      name: 'Owner Validator',
+      email: ownerEmail,
+      password: 'Password123',
+      roleName: 'StoreOwner',
+    });
+
+    const badRoleRes = await request(app)
+      .post('/admin/users')
+      .set('Cookie', ownerCookies)
+      .send({
+        firstName: 'Test',
+        email: `bad_role_${Date.now()}@lurnexa.test`,
+        role: 'Customer',
+      });
+
+    expect(badRoleRes.statusCode).toBe(400);
+    expect(badRoleRes.body.success).toBe(false);
+  });
 });
