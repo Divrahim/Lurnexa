@@ -5,7 +5,39 @@ const siteOrigin = getSiteOrigin();
 export const metadata = siteOrigin
   ? { alternates: { canonical: new URL("/", siteOrigin) } }
   : {};
+import HeroBanner from "@/components/home/HeroBanner";
+import Card from "@/components/ui/Card";
 
 export default function Home() {
-  return <main>Home</main>;
+  return (
+    <main className="mx-auto grid max-w-[128rem] gap-24px px-16px py-24px sm:px-24px sm:py-48px">
+      <HeroBanner
+        title="Dental supplies for your practice"
+        description="Lurnexa Dental Store is for dental teams sourcing instruments, consumables, and supplies for everyday care."
+        action={{ href: "#supply-guide", label: "Explore the supply guide" }}
+      />
+      <Card
+        id="supply-guide"
+        tabIndex={-1}
+        variant="outline"
+        title="Dental supply guide"
+        className="scroll-mbs-24px focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
+      >
+        <ul className="grid gap-16px md:grid-cols-3">
+          <li>
+            <h3 className="font-semibold">Instruments</h3>
+            <p>Check instrument sizes and compatibility with your setup.</p>
+          </li>
+          <li>
+            <h3 className="font-semibold">Consumables</h3>
+            <p>Review pack sizes against your practice’s typical usage.</p>
+          </li>
+          <li>
+            <h3 className="font-semibold">Infection control</h3>
+            <p>Match protective supplies to your practice’s protocols.</p>
+          </li>
+        </ul>
+      </Card>
+    </main>
+  );
 }
