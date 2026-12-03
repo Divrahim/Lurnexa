@@ -4,7 +4,7 @@ export default function Loading() {
   return (
     <main className="storefront-state-page">
       <div className="storefront-state" role="status">
-        <Spinner label="" size="lg" />
+        <Spinner size="lg" label={null} />
         <p className="text-[1.6rem] font-semibold text-primary">
           Loading the storefront…
         </p>
