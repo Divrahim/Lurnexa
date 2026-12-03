@@ -274,6 +274,94 @@ const swaggerDefinition = {
         },
       },
     },
+    '/auth/forgot-password': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Request a password reset token without user enumeration',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['email'],
+                properties: {
+                  email: { type: 'string', format: 'email', example: 'doctor@lurnexa.test' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Neutral confirmation response',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: { resetToken: 'sample-reset-token' },
+                  message:
+                    'If an account with that email exists, a password reset link has been sent',
+                  errors: null,
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Validation failed',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+        },
+      },
+    },
+    '/auth/reset-password': {
+      post: {
+        tags: ['Auth'],
+        summary: 'Reset user password using a single-use non-expired token and revoke sessions',
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['token', 'password'],
+                properties: {
+                  token: { type: 'string', example: 'reset-token-hex' },
+                  password: { type: 'string', format: 'password', example: 'NewPassword456' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          200: {
+            description: 'Password reset successfully',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: null,
+                  message: 'Password has been reset successfully. Please sign in again.',
+                  errors: null,
+                },
+              },
+            },
+          },
+          400: {
+            description: 'Invalid, expired, or already used reset token or validation failed',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+        },
+      },
+    },
     '/auth/me': {
       get: {
         tags: ['Auth'],
