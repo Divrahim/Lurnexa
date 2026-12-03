@@ -631,6 +631,71 @@ const swaggerDefinition = {
         },
       },
     },
+    '/admin/users': {
+      get: {
+        tags: ['Admin Users'],
+        summary:
+          'List users with search, role filter, active filter, and pagination (StoreOwner only)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { in: 'query', name: 'search', schema: { type: 'string' }, example: 'doctor' },
+          { in: 'query', name: 'role', schema: { type: 'string' }, example: 'Customer' },
+          { in: 'query', name: 'isActive', schema: { type: 'boolean' }, example: true },
+          { in: 'query', name: 'page', schema: { type: 'integer', default: 1 } },
+          { in: 'query', name: 'limit', schema: { type: 'integer', default: 10 } },
+        ],
+        responses: {
+          200: {
+            description: 'Paginated users list',
+            content: {
+              'application/json': {
+                example: {
+                  success: true,
+                  data: {
+                    users: [
+                      {
+                        id: 1,
+                        firstName: 'Kerolos',
+                        lastName: 'Samiel',
+                        fullName: 'Kerolos Samiel',
+                        email: 'doctor@lurnexa.test',
+                        role: 'StoreOwner',
+                        roleId: 2,
+                        isActive: true,
+                      },
+                    ],
+                    pagination: {
+                      page: 1,
+                      limit: 10,
+                      total: 1,
+                      totalPages: 1,
+                    },
+                  },
+                  message: 'Users fetched successfully',
+                  errors: null,
+                },
+              },
+            },
+          },
+          401: {
+            description: 'Authentication required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+          403: {
+            description: 'Forbidden: StoreOwner role required',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ErrorResponse' },
+              },
+            },
+          },
+        },
+      },
+    },
     '/categories': {
       get: {
         tags: ['Catalog'],
