@@ -1,4 +1,5 @@
-import { Alexandria, Geist, Geist_Mono, Poppins } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
+import { getSiteOrigin } from "@/lib/site-origin";
 import "@/styles/global.css";
 
 const geistSans = Geist({
@@ -11,21 +12,23 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-const poppins = Poppins({
-  variable: "--font-poppins",
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
-});
-
-const alexandria = Alexandria({
-  variable: "--font-alexandria",
-  subsets: ["arabic"],
-  preload: false,
-});
+const storeName = "Lurnexa Dental Store";
+const description =
+  "Explore Lurnexa, a dental storefront for professional dental supplies.";
 
 export const metadata = {
-  title: "Lurnexa Storefront",
-  description: "The Lurnexa storefront.",
+  title: { default: storeName, template: `%s | ${storeName}` },
+  description,
+  applicationName: storeName,
+  metadataBase: getSiteOrigin(),
+  openGraph: {
+    title: storeName,
+    description,
+    siteName: storeName,
+    type: "website",
+    locale: "en_US",
+  },
+  twitter: { card: "summary", title: storeName, description },
 };
 
 export default function RootLayout({ children }) {
