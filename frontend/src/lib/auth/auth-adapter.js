@@ -1,7 +1,7 @@
 /**
- * Development-only mock authentication adapter.
- * Replace it with the real backend adapter once the API contract is available.
- * This mock is not authentication and must never be treated as a security boundary.
+ * Test-only fake authentication adapter for isolated AuthProvider tests.
+ * The application provider uses apiAuthAdapter; this mock is never a security
+ * boundary and must not be configured for a deployed application.
  */
 let mockSession = null;
 

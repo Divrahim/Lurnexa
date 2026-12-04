@@ -1,0 +1,88 @@
+name: EB-004 Route Guards CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+    paths:
+      - "frontend/**"
+      - "backend/**"
+      - "docs/EB-004-ROUTE-GUARDS.md"
+      - ".github/workflows/frontend-ci.yml"
+  push:
+    branches: [develop, main]
+    paths:
+      - "frontend/**"
+      - "backend/**"
+      - "docs/EB-004-ROUTE-GUARDS.md"
+      - ".github/workflows/frontend-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  frontend:
+    name: Frontend lint, tests, and production build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      JWT_ACCESS_SECRET: ci-only-access-secret-change-before-deployment
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-change-before-deployment
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run Vitest
+        run: npm test
+
+      - name: Run Node.js API and auth tests
+        run: npm run test:node
+
+      - name: Run ESLint
+        run: npm run lint
+
+      - name: Build production application
+        run: npm run build
+
+  backend-auth:
+    name: Backend auth cookie configuration tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: "sqlserver://127.0.0.1:1433;database=LurnexaCI;user=ci_user;password=CI-Only-Password-12345;encrypt=true;trustServerCertificate=true"
+      JWT_ACCESS_SECRET: ci-only-access-secret-change-before-deployment
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-change-before-deployment
+      CORS_ORIGIN: http://localhost:3000
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npx prisma generate --config prisma.config.js
+
+      - name: Lint changed authentication files
+        run: npx eslint src/config/env.js src/utils/auth.js tests/auth-utils.test.js
+
+      - name: Run auth utility tests
+        run: npm test -- --runTestsByPath tests/auth-utils.test.js

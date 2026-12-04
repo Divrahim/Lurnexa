@@ -19,7 +19,7 @@ function AuthProbe() {
   onClick={() => {
     void auth.login({
       email: 'learner@example.test',
-      password: 'demo',
+      password: '[REDACTED]',
     }).catch(() => {});
   }}
 >
@@ -84,7 +84,7 @@ describe('AuthProvider and useAuth', () => {
     await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('unauthenticated'));
     fireEvent.click(screen.getByRole('button', { name: 'Login' }));
     await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('authenticated'));
-    expect(adapter.login).toHaveBeenCalledWith({ email: 'learner@example.test', password: 'demo' });
+    expect(adapter.login).toHaveBeenCalledWith({ email: 'learner@example.test', password: '[REDACTED]' });
     fireEvent.click(screen.getByRole('button', { name: 'Logout' }));
     await waitFor(() => expect(screen.getByTestId('status').textContent).toBe('unauthenticated'));
     expect(adapter.logout).toHaveBeenCalledOnce();
@@ -143,4 +143,27 @@ describe('AuthProvider and useAuth', () => {
     expect(screen.getByTestId('status').textContent).toBe('authenticated');
     expect(screen.getByTestId('user').textContent).toBe('learner@example.test');
   });
+
+  it('preserves an existing session when a re-login attempt fails', async () => {
+    const adapter = createAdapter({
+      getSession: vi.fn().mockResolvedValue({
+        user: { id: 'u-1', email: 'learner@example.test', role: 'student' },
+      }),
+      login: vi.fn().mockRejectedValue(new Error('invalid credentials')),
+    });
+
+    renderAuth(adapter);
+    await waitFor(() =>
+      expect(screen.getByTestId('status').textContent).toBe('authenticated')
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Login' }));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('error').textContent).toBe('invalid credentials')
+    );
+    expect(screen.getByTestId('status').textContent).toBe('authenticated');
+    expect(screen.getByTestId('user').textContent).toBe('learner@example.test');
+  });
+
 });

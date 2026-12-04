@@ -56,6 +56,43 @@ describe('Password hashing and JWT utilities (KE-020)', () => {
     expect(resMock.clearCookie).toHaveBeenCalledTimes(2);
   });
 
+  test('applies the configured cookie domain when setting and clearing auth cookies', () => {
+    const previousDomain = process.env.COOKIE_DOMAIN;
+    process.env.COOKIE_DOMAIN = '.lurnexa.test';
+
+    try {
+      jest.isolateModules(() => {
+        const {
+          setAuthCookies: setCookies,
+          clearAuthCookies: clearCookies,
+        } = require('../src/utils/auth');
+
+        const cookieCalls = [];
+        const clearCalls = [];
+        const response = {
+          cookie: (...args) => cookieCalls.push(args),
+          clearCookie: (...args) => clearCalls.push(args),
+        };
+
+        setCookies(response, { accessToken: 'access', refreshToken: 'refresh' });
+        clearCookies(response);
+
+        expect(cookieCalls).toHaveLength(2);
+        expect(cookieCalls[0][2].domain).toBe('.lurnexa.test');
+        expect(cookieCalls[1][2].domain).toBe('.lurnexa.test');
+        expect(clearCalls).toHaveLength(2);
+        expect(clearCalls[0][1].domain).toBe('.lurnexa.test');
+        expect(clearCalls[1][1].domain).toBe('.lurnexa.test');
+      });
+    } finally {
+      if (previousDomain === undefined) {
+        delete process.env.COOKIE_DOMAIN;
+      } else {
+        process.env.COOKIE_DOMAIN = previousDomain;
+      }
+    }
+  });
+
   test('rejects invalid or expired tokens with 401', () => {
     expect(() => verifyAccessToken('invalid.jwt.token')).toThrow();
 

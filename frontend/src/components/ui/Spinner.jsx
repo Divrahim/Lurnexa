@@ -1,3 +1,5 @@
+import React from "react";
+
 const sizes = {
   sm: "size-16px",
   md: "size-24px",

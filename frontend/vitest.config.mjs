@@ -5,14 +5,17 @@ import { fileURLToPath } from 'node:url';
 const root = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
+  esbuild: {
+    jsx: "automatic",
+  },
   resolve: {
     alias: {
-      '@': path.resolve(root, 'src'),
+      "@": path.resolve(root, "src"),
     },
   },
   test: {
-    environment: 'jsdom',
-    include: ['src/**/*.test.{jsx,tsx}'],
+    environment: "jsdom",
+    include: ["src/**/*.test.{jsx,tsx}"],
     restoreMocks: true,
     clearMocks: true,
   },

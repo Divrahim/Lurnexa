@@ -9,25 +9,9 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { mockAuthAdapter } from '@/lib/auth/auth-adapter.js';
+import { apiAuthAdapter } from '@/lib/auth/api-auth-adapter.js';
 
 const AuthContext = createContext(null);
-
-// In production, never silently authenticate through the development mock.
-const unconfiguredProductionAdapter = Object.freeze({
-  async getSession() {
-    throw new Error('Authentication is not configured. Connect the real auth adapter.');
-  },
-  async login() {
-    throw new Error('Authentication is not configured. Connect the real auth adapter.');
-  },
-  async logout() {
-    throw new Error('Authentication is not configured. Connect the real auth adapter.');
-  },
-  async refreshSession() {
-    throw new Error('Authentication is not configured. Connect the real auth adapter.');
-  },
-});
 
 function getUserFromSession(session) {
   return session && session.user && typeof session.user === 'object'
@@ -40,11 +24,7 @@ function toError(cause, fallbackMessage) {
 }
 
 export function AuthProvider({ children, adapter }) {
-  const resolvedAdapter = adapter ?? (
-    process.env.NODE_ENV === 'production'
-      ? unconfiguredProductionAdapter
-      : mockAuthAdapter
-  );
+  const resolvedAdapter = adapter ?? apiAuthAdapter;
 
   const [user, setUser] = useState(null);
   const [status, setStatus] = useState('loading');
@@ -115,13 +95,14 @@ export function AuthProvider({ children, adapter }) {
     } catch (cause) {
       const nextError = toError(cause, 'Login failed.');
       if (currentOperation === operationId.current) {
-        setUser(null);
+        // A failed re-authentication must not desynchronize React state from
+        // an existing HttpOnly-cookie session that the backend did not clear.
         setError(nextError);
-        setStatus('unauthenticated');
+        setStatus(user ? 'authenticated' : 'unauthenticated');
       }
       throw nextError;
     }
-  }, [resolvedAdapter]);
+  }, [resolvedAdapter, user]);
 
   const logout = useCallback(async () => {
     const currentOperation = ++operationId.current;

@@ -108,6 +108,7 @@ function getBaseCookieOptions(maxAgeMs) {
     sameSite: env.COOKIE_SAME_SITE || 'lax',
     path: '/',
     maxAge: maxAgeMs,
+    ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
   };
 }
 
@@ -129,6 +130,7 @@ function clearAuthCookies(res) {
     secure: Boolean(env.COOKIE_SECURE),
     sameSite: env.COOKIE_SAME_SITE || 'lax',
     path: '/',
+    ...(env.COOKIE_DOMAIN ? { domain: env.COOKIE_DOMAIN } : {}),
   };
   res.clearCookie(ACCESS_COOKIE_NAME, clearOptions);
   res.clearCookie(REFRESH_COOKIE_NAME, clearOptions);
